@@ -72,6 +72,111 @@ router.get('/bank-balance/:bankName', async (req, res) => {
 });
 
 // ── POST: Save to "Actual Out" sheet ─────────────────────────────────────
+// router.post('/update-reconciliation', async (req, res) => {
+//   console.log('═══════════════════════════════════');
+//   console.log('📥 Received body:', JSON.stringify(req.body, null, 2));
+//   console.log('═══════════════════════════════════');
+
+//   try {
+//     const {
+//       paymentDetails,                 // D column
+//       bankDetails,                    // C column
+//       bankClosingBalanceAfterPayment, // F column
+//       status,                         // E column
+//       remark,                         // G column
+//       firmName,                       // B column (contractorName)
+//     } = req.body;
+
+//     // ── Validation ──────────────────────────────────────────────────────
+//     if (!paymentDetails?.trim() || !bankDetails?.trim()) {
+//       return res.status(400).json({
+//         success: false,
+//         message: 'paymentDetails and bankDetails are required',
+//       });
+//     }
+
+//     // ── Generate Timestamp ───────────────────────────────────────────────
+//     const now       = new Date();
+//     const dd        = String(now.getDate()).padStart(2, '0');
+//     const mm        = String(now.getMonth() + 1).padStart(2, '0');
+//     const yyyy      = now.getFullYear();
+//     const hh        = String(now.getHours()).padStart(2, '0');
+//     const min       = String(now.getMinutes()).padStart(2, '0');
+//     const ss        = String(now.getSeconds()).padStart(2, '0');
+//     const timeStamp = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
+
+//     console.log('⏰ TimeStamp:', timeStamp);
+//     console.log('🏢 firmName:', firmName);
+
+//     // ── Find Next Empty Row in "Actual Out" from A5 ──────────────────────
+//     const actualOutResponse = await sheets.spreadsheets.values.get({
+//       spreadsheetId,
+//       range: 'Actual Out!A5:G',
+//     });
+
+//     const existingRows  = actualOutResponse.data.values || [];
+//     const nextRowNumber = 5 + existingRows.length;
+
+//     console.log('📍 Writing to Actual Out row:', nextRowNumber);
+
+//     // ── Row Data (A to G) ────────────────────────────────────────────────
+//     // A = TimeStamp  (backend generated)
+//     // B = Firm Name  (contractorName from frontend)
+//     // C = Bank Detail
+//     // D = Payment Detail
+//     // E = Status
+//     // F = Bank Closing Balance After Payment
+//     // G = Remark
+//     const rowData = [
+//       timeStamp,
+//       (firmName                       || '').toString().trim(), // B
+//       (bankDetails                    || '').toString().trim(), // C
+//       (paymentDetails                 || '').toString().trim(), // D
+//       (status                         || '').toString().trim(), // E
+//       (bankClosingBalanceAfterPayment  || '').toString().trim(), // F
+//       (remark                         || '').toString().trim(), // G
+//     ];
+
+//     console.log('📝 Row data:', rowData);
+
+//     // ── Write to Sheet ───────────────────────────────────────────────────
+//     await sheets.spreadsheets.values.update({
+//       spreadsheetId,
+//       range:            `Actual Out!A${nextRowNumber}:G${nextRowNumber}`,
+//       valueInputOption: 'USER_ENTERED',
+//       resource:         { values: [rowData] },
+//     });
+
+//     console.log('✅ Actual Out sheet updated at row:', nextRowNumber);
+
+//     res.json({
+//       success: true,
+//       message: `Saved to Actual Out sheet at row ${nextRowNumber}`,
+//       row:     nextRowNumber,
+//       savedData: {
+//         A_TimeStamp:          timeStamp,
+//         B_FirmName:           firmName,
+//         C_BankDetail:         bankDetails,
+//         D_PaymentDetail:      paymentDetails,
+//         E_Status:             status,
+//         F_BankClosingBalance: bankClosingBalanceAfterPayment,
+//         G_Remark:             remark,
+//       },
+//     });
+
+//   } catch (error) {
+//     console.error('❌ POST /update-reconciliation error:', error);
+//     res.status(500).json({
+//       success: false,
+//       message: 'Failed to save data',
+//       error:   error.message,
+//     });
+//   }
+// });
+
+
+
+
 router.post('/update-reconciliation', async (req, res) => {
   console.log('═══════════════════════════════════');
   console.log('📥 Received body:', JSON.stringify(req.body, null, 2));
@@ -95,17 +200,22 @@ router.post('/update-reconciliation', async (req, res) => {
       });
     }
 
-    // ── Generate Timestamp ───────────────────────────────────────────────
-    const now       = new Date();
-    const dd        = String(now.getDate()).padStart(2, '0');
-    const mm        = String(now.getMonth() + 1).padStart(2, '0');
-    const yyyy      = now.getFullYear();
-    const hh        = String(now.getHours()).padStart(2, '0');
-    const min       = String(now.getMinutes()).padStart(2, '0');
-    const ss        = String(now.getSeconds()).padStart(2, '0');
+    // ── Generate Indian Standard Time (IST) Timestamp ────────────────────
+    const now = new Date();
+    
+    // Convert to Indian Standard Time (Asia/Kolkata)
+    const indianTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    
+    const dd   = String(indianTime.getDate()).padStart(2, '0');
+    const mm   = String(indianTime.getMonth() + 1).padStart(2, '0');
+    const yyyy = indianTime.getFullYear();
+    const hh   = String(indianTime.getHours()).padStart(2, '0');
+    const min  = String(indianTime.getMinutes()).padStart(2, '0');
+    const ss   = String(indianTime.getSeconds()).padStart(2, '0');
+    
     const timeStamp = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
 
-    console.log('⏰ TimeStamp:', timeStamp);
+    console.log('⏰ Indian TimeStamp (IST):', timeStamp);
     console.log('🏢 firmName:', firmName);
 
     // ── Find Next Empty Row in "Actual Out" from A5 ──────────────────────
@@ -120,21 +230,14 @@ router.post('/update-reconciliation', async (req, res) => {
     console.log('📍 Writing to Actual Out row:', nextRowNumber);
 
     // ── Row Data (A to G) ────────────────────────────────────────────────
-    // A = TimeStamp  (backend generated)
-    // B = Firm Name  (contractorName from frontend)
-    // C = Bank Detail
-    // D = Payment Detail
-    // E = Status
-    // F = Bank Closing Balance After Payment
-    // G = Remark
     const rowData = [
       timeStamp,
-      (firmName                       || '').toString().trim(), // B
-      (bankDetails                    || '').toString().trim(), // C
-      (paymentDetails                 || '').toString().trim(), // D
-      (status                         || '').toString().trim(), // E
+      (firmName                        || '').toString().trim(), // B
+      (bankDetails                     || '').toString().trim(), // C
+      (paymentDetails                  || '').toString().trim(), // D
+      (status                          || '').toString().trim(), // E
       (bankClosingBalanceAfterPayment  || '').toString().trim(), // F
-      (remark                         || '').toString().trim(), // G
+      (remark                          || '').toString().trim(), // G
     ];
 
     console.log('📝 Row data:', rowData);
@@ -173,6 +276,5 @@ router.post('/update-reconciliation', async (req, res) => {
     });
   }
 });
-
 
 module.exports = router;
