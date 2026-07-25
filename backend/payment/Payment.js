@@ -72,6 +72,11 @@ router.get('/bank-balance/:bankName', async (req, res) => {
 });
 
 // ── POST: Save to "Actual Out" sheet ─────────────────────────────────────
+
+
+
+
+
 // router.post('/update-reconciliation', async (req, res) => {
 //   console.log('═══════════════════════════════════');
 //   console.log('📥 Received body:', JSON.stringify(req.body, null, 2));
@@ -95,17 +100,22 @@ router.get('/bank-balance/:bankName', async (req, res) => {
 //       });
 //     }
 
-//     // ── Generate Timestamp ───────────────────────────────────────────────
-//     const now       = new Date();
-//     const dd        = String(now.getDate()).padStart(2, '0');
-//     const mm        = String(now.getMonth() + 1).padStart(2, '0');
-//     const yyyy      = now.getFullYear();
-//     const hh        = String(now.getHours()).padStart(2, '0');
-//     const min       = String(now.getMinutes()).padStart(2, '0');
-//     const ss        = String(now.getSeconds()).padStart(2, '0');
+//     // ── Generate Indian Standard Time (IST) Timestamp ────────────────────
+//     const now = new Date();
+    
+//     // Convert to Indian Standard Time (Asia/Kolkata)
+//     const indianTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    
+//     const dd   = String(indianTime.getDate()).padStart(2, '0');
+//     const mm   = String(indianTime.getMonth() + 1).padStart(2, '0');
+//     const yyyy = indianTime.getFullYear();
+//     const hh   = String(indianTime.getHours()).padStart(2, '0');
+//     const min  = String(indianTime.getMinutes()).padStart(2, '0');
+//     const ss   = String(indianTime.getSeconds()).padStart(2, '0');
+    
 //     const timeStamp = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
 
-//     console.log('⏰ TimeStamp:', timeStamp);
+//     console.log('⏰ Indian TimeStamp (IST):', timeStamp);
 //     console.log('🏢 firmName:', firmName);
 
 //     // ── Find Next Empty Row in "Actual Out" from A5 ──────────────────────
@@ -120,21 +130,14 @@ router.get('/bank-balance/:bankName', async (req, res) => {
 //     console.log('📍 Writing to Actual Out row:', nextRowNumber);
 
 //     // ── Row Data (A to G) ────────────────────────────────────────────────
-//     // A = TimeStamp  (backend generated)
-//     // B = Firm Name  (contractorName from frontend)
-//     // C = Bank Detail
-//     // D = Payment Detail
-//     // E = Status
-//     // F = Bank Closing Balance After Payment
-//     // G = Remark
 //     const rowData = [
 //       timeStamp,
-//       (firmName                       || '').toString().trim(), // B
-//       (bankDetails                    || '').toString().trim(), // C
-//       (paymentDetails                 || '').toString().trim(), // D
-//       (status                         || '').toString().trim(), // E
+//       (firmName                        || '').toString().trim(), // B
+//       (bankDetails                     || '').toString().trim(), // C
+//       (paymentDetails                  || '').toString().trim(), // D
+//       (status                          || '').toString().trim(), // E
 //       (bankClosingBalanceAfterPayment  || '').toString().trim(), // F
-//       (remark                         || '').toString().trim(), // G
+//       (remark                          || '').toString().trim(), // G
 //     ];
 
 //     console.log('📝 Row data:', rowData);
@@ -175,8 +178,6 @@ router.get('/bank-balance/:bankName', async (req, res) => {
 // });
 
 
-
-
 router.post('/update-reconciliation', async (req, res) => {
   console.log('═══════════════════════════════════');
   console.log('📥 Received body:', JSON.stringify(req.body, null, 2));
@@ -188,8 +189,10 @@ router.post('/update-reconciliation', async (req, res) => {
       bankDetails,                    // C column
       bankClosingBalanceAfterPayment, // F column
       status,                         // E column
-      remark,                         // G column
-      firmName,                       // B column (contractorName)
+      paidAmount,                     // G column ✅ NEW - Amount
+      firmName,                       // B column
+      paymentDate,                    // H column
+      remark,                         // (optional - not used in sheet)
     } = req.body;
 
     // ── Validation ──────────────────────────────────────────────────────
@@ -200,44 +203,66 @@ router.post('/update-reconciliation', async (req, res) => {
       });
     }
 
-    // ── Generate Indian Standard Time (IST) Timestamp ────────────────────
+    // ── Generate IST Timestamp ──────────────────────────────────────────
     const now = new Date();
-    
-    // Convert to Indian Standard Time (Asia/Kolkata)
-    const indianTime = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
-    
+    const indianTime = new Date(
+      now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' })
+    );
+
     const dd   = String(indianTime.getDate()).padStart(2, '0');
     const mm   = String(indianTime.getMonth() + 1).padStart(2, '0');
     const yyyy = indianTime.getFullYear();
     const hh   = String(indianTime.getHours()).padStart(2, '0');
     const min  = String(indianTime.getMinutes()).padStart(2, '0');
     const ss   = String(indianTime.getSeconds()).padStart(2, '0');
-    
+
     const timeStamp = `${dd}/${mm}/${yyyy} ${hh}:${min}:${ss}`;
 
-    console.log('⏰ Indian TimeStamp (IST):', timeStamp);
-    console.log('🏢 firmName:', firmName);
+    // ── Format Payment Date (YYYY-MM-DD → DD/MM/YYYY) ───────────────────
+    let formattedPaymentDate = '';
+    if (paymentDate && paymentDate.trim()) {
+      const rawDate = paymentDate.trim();
+      if (rawDate.includes('-') && rawDate.split('-')[0].length === 4) {
+        const [y, mo, d] = rawDate.split('-');
+        formattedPaymentDate = `${d}/${mo}/${y}`;
+      } else {
+        formattedPaymentDate = rawDate;
+      }
+    }
 
-    // ── Find Next Empty Row in "Actual Out" from A5 ──────────────────────
+    // ── Clean Paid Amount (remove ₹ and commas) ─────────────────────────
+    const cleanPaidAmount = (paidAmount || '')
+      .toString()
+      .replace(/₹/g, '')
+      .replace(/,/g, '')
+      .trim();
+
+    console.log('⏰ TimeStamp:', timeStamp);
+    console.log('🏢 firmName:', firmName);
+    console.log('💰 Paid Amount (G):', cleanPaidAmount);
+    console.log('📅 Payment Date (H):', formattedPaymentDate);
+
+    // ── Find Next Empty Row ─────────────────────────────────────────────
     const actualOutResponse = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: 'Actual Out!A5:G',
+      range: 'Actual Out!A5:H',
     });
 
     const existingRows  = actualOutResponse.data.values || [];
     const nextRowNumber = 5 + existingRows.length;
 
-    console.log('📍 Writing to Actual Out row:', nextRowNumber);
+    console.log('📍 Writing to row:', nextRowNumber);
 
-    // ── Row Data (A to G) ────────────────────────────────────────────────
+    // ── Row Data (A to H) ────────────────────────────────────────────────
     const rowData = [
-      timeStamp,
-      (firmName                        || '').toString().trim(), // B
-      (bankDetails                     || '').toString().trim(), // C
-      (paymentDetails                  || '').toString().trim(), // D
-      (status                          || '').toString().trim(), // E
-      (bankClosingBalanceAfterPayment  || '').toString().trim(), // F
-      (remark                          || '').toString().trim(), // G
+      timeStamp,                                                    // A - Timestamp
+      (firmName                       || '').toString().trim(),     // B - Firm Name
+      (bankDetails                    || '').toString().trim(),     // C - Bank Detail
+      (paymentDetails                 || '').toString().trim(),     // D - Payment Detail
+      (status                         || '').toString().trim(),     // E - Status
+      (bankClosingBalanceAfterPayment || '').toString().trim(),     // F - Bank Closing Balance
+      cleanPaidAmount,                                              // G - Amount ✅
+      formattedPaymentDate,                                         // H - Date
     ];
 
     console.log('📝 Row data:', rowData);
@@ -245,7 +270,7 @@ router.post('/update-reconciliation', async (req, res) => {
     // ── Write to Sheet ───────────────────────────────────────────────────
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range:            `Actual Out!A${nextRowNumber}:G${nextRowNumber}`,
+      range:            `Actual Out!A${nextRowNumber}:H${nextRowNumber}`,
       valueInputOption: 'USER_ENTERED',
       resource:         { values: [rowData] },
     });
@@ -263,7 +288,8 @@ router.post('/update-reconciliation', async (req, res) => {
         D_PaymentDetail:      paymentDetails,
         E_Status:             status,
         F_BankClosingBalance: bankClosingBalanceAfterPayment,
-        G_Remark:             remark,
+        G_Amount:             cleanPaidAmount,
+        H_PaymentDate:        formattedPaymentDate,
       },
     });
 

@@ -1,5 +1,6 @@
 
 
+
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 
 export const PaymentSlice = createApi({
@@ -36,8 +37,10 @@ export const PaymentSlice = createApi({
           bankDetails:                   payload.bankDetails,
           bankClosingBalanceAfterPayment: payload.bankClosingBalanceAfterPayment,
           status:                        payload.status,
-          remark:                        payload.remark,
-          firmName:                      payload.firmName,  // ← yeh missing tha
+          firmName:                      payload.firmName,
+          paidAmount:                    payload.paidAmount,   // ✅ G column
+          paymentDate:                   payload.paymentDate,  // ✅ H column
+          remark:                        payload.remark,       // (optional)
         }),
       }),
       invalidatesTags: ['ReconciliationData'],

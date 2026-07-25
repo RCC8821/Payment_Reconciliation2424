@@ -48,70 +48,113 @@ router.get('/GET-Actual-Bank-In', async (req, res) => {
 
 
 
+
+
+
 router.post('/update-Actual-Bank-In', async (req, res) => {
-  console.log('Received body:', req.body); // Debug
+  console.log('═══════════════════════════════════');
+  console.log('📥 Received body:', JSON.stringify(req.body, null, 2));
+  console.log('═══════════════════════════════════');
 
   try {
-    const { UID, status, remark } = req.body;
+    const { UID, status, remark, paymentDate } = req.body;
 
+    // ── Validation ──────────────────────────────────────────────────────
     if (!UID || !UID.trim()) {
-      return res.status(400).json({ success: false, message: 'UID is required' });
+      return res.status(400).json({
+        success: false,
+        message: 'UID is required',
+      });
     }
 
-    const trimmedUID = UID.trim().toUpperCase(); // IN001 ko consistent banane ke liye
+    const trimmedUID = UID.trim().toUpperCase();
 
-    // Sheet se UID column (B7 se neeche) fetch karo
+    // ── Format Payment Date (YYYY-MM-DD → DD/MM/YYYY) for S Column ──────
+    let formattedPaymentDate = '';
+    if (paymentDate && paymentDate.trim()) {
+      const rawDate = paymentDate.trim();
+      if (rawDate.includes('-') && rawDate.split('-')[0].length === 4) {
+        // YYYY-MM-DD → DD/MM/YYYY
+        const [y, mo, d] = rawDate.split('-');
+        formattedPaymentDate = `${d}/${mo}/${y}`;
+      } else {
+        formattedPaymentDate = rawDate;
+      }
+    }
+
+    console.log('🔍 Searching UID:', trimmedUID);
+    console.log('📅 Payment Date (S column):', formattedPaymentDate);
+
+    // ── Fetch UID column ────────────────────────────────────────────────
     const response = await sheets.spreadsheets.values.get({
       spreadsheetId,
-      range: 'Client_Payment_In_FMS!B7:B', // Sirf UID column
+      range: 'Client_Payment_In_FMS!B7:B',
     });
 
     const uidRows = response.data.values || [];
 
-    // UID match karne wali row ka index find karo
-    const rowIndex = uidRows.findIndex(row => {
+    // ── Find matching row ──────────────────────────────────────────────
+    const rowIndex = uidRows.findIndex((row) => {
       if (!row[0]) return false;
       return row[0].toString().trim().toUpperCase() === trimmedUID;
     });
 
     if (rowIndex === -1) {
-      return res.status(404).json({ 
-        success: false, 
+      return res.status(404).json({
+        success: false,
         message: 'Row not found with this UID',
-        searchedUID: UID 
+        searchedUID: UID,
       });
     }
 
-    const sheetRowNumber = 7 + rowIndex; // Actual row number in sheet
+    const sheetRowNumber = 7 + rowIndex;
 
-    // Status (Column O) aur Remark (Column Q) update karo
+    console.log('📍 Updating row:', sheetRowNumber);
+
+    // ── Batch Update - O (Status), Q (Remark), S (Payment Date) ─────────
     await sheets.spreadsheets.values.batchUpdate({
       spreadsheetId,
       resource: {
         valueInputOption: 'USER_ENTERED',
         data: [
-          { range: `Client_Payment_In_FMS!O${sheetRowNumber}`, values: [[status || '']] },
-          { range: `Client_Payment_In_FMS!Q${sheetRowNumber}`, values: [[remark || '']] }
-        ]
-      }
+          {
+            range: `Client_Payment_In_FMS!O${sheetRowNumber}`,
+            values: [[status || '']],
+          },
+          {
+            range: `Client_Payment_In_FMS!Q${sheetRowNumber}`,
+            values: [[remark || '']],
+          },
+          {
+            range: `Client_Payment_In_FMS!S${sheetRowNumber}`, // ✅ NEW - Date
+            values: [[formattedPaymentDate]],
+          },
+        ],
+      },
     });
 
-    res.json({ 
-      success: true, 
+    console.log('✅ Updated successfully');
+
+    res.json({
+      success: true,
       message: 'Actual Bank In updated successfully',
       updatedUID: UID,
-      row: sheetRowNumber
+      row: sheetRowNumber,
+      updatedData: {
+        O_Status:      status,
+        Q_Remark:      remark,
+        S_PaymentDate: formattedPaymentDate,
+      },
     });
 
   } catch (error) {
-    console.error('Update error:', error);
-    res.status(500).json({ 
-      success: false, 
-      message: 'Server error', 
-      error: error.message 
+    console.error('❌ Update error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Server error',
+      error:   error.message,
     });
   }
 });
-
 
 module.exports = router;

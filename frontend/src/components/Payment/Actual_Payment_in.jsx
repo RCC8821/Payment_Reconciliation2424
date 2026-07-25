@@ -4,40 +4,28 @@ import {
   useGetPendingActualBankInQuery,
   useUpdateActualBankInMutation,
 } from '../../features/Payment/Actual_Bank_In_Slice';
-import { X, FileText, Eye, Loader2 } from "lucide-react";
+import { X, FileText, Eye, Loader2, Calendar } from "lucide-react";
 import Swal from 'sweetalert2';
 
 const Actual_Payment_in = () => {
-  // ── Theme handling (real-time sync without reload) ────────────────────────────────
+  // ── Theme handling ─────────────────────────────────────────────────────
   const [isDarkMode, setIsDarkMode] = useState(() => {
     const saved = localStorage.getItem("isDarkMode");
-    return saved !== null ? JSON.parse(saved) : true; // default dark
+    return saved !== null ? JSON.parse(saved) : true;
   });
 
   useEffect(() => {
     const applyTheme = () => {
       const saved = localStorage.getItem("isDarkMode");
       const shouldBeDark = saved !== null ? JSON.parse(saved) : true;
-
       setIsDarkMode(shouldBeDark);
-
-      if (shouldBeDark) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
-      }
+      if (shouldBeDark) document.documentElement.classList.add("dark");
+      else document.documentElement.classList.remove("dark");
     };
 
     applyTheme();
-
-    const handleStorageChange = (e) => {
-      if (e.key === "isDarkMode") {
-        applyTheme();
-      }
-    };
-
+    const handleStorageChange = (e) => e.key === "isDarkMode" && applyTheme();
     window.addEventListener("storage", handleStorageChange);
-
     const interval = setInterval(applyTheme, 800);
 
     return () => {
@@ -46,6 +34,7 @@ const Actual_Payment_in = () => {
     };
   }, []);
 
+  // ── RTK Query ──────────────────────────────────────────────────────────
   const {
     data: pendingPayments = [],
     isLoading,
@@ -53,79 +42,106 @@ const Actual_Payment_in = () => {
     refetch,
   } = useGetPendingActualBankInQuery();
 
-  const [updateActualBankIn, { isLoading: isUpdating }] = useUpdateActualBankInMutation();
+  const [updateActualBankIn, { isLoading: isUpdating }] =
+    useUpdateActualBankInMutation();
 
+  // ── States ─────────────────────────────────────────────────────────────
   const [selectedRow, setSelectedRow] = useState(null);
-  const [status, setStatus] = useState("");
-  const [remark, setRemark] = useState("");
+  const [status, setStatus]           = useState("");
+  const [remark, setRemark]           = useState("");
+  const [paymentDate, setPaymentDate] = useState("");   // ✅ NEW - S column
 
+  // ── Handlers ───────────────────────────────────────────────────────────
   const openUpdateModal = (row) => {
     setSelectedRow(row);
     setStatus("");
     setRemark("");
+    setPaymentDate("");   // ✅ Reset
   };
 
   const closeModal = () => {
     setSelectedRow(null);
     setStatus("");
     setRemark("");
+    setPaymentDate("");   // ✅ Reset
   };
 
   const handleUpdate = async () => {
+    // ── Status validation ────────────────────────────────────────────────
     if (!status.trim()) {
       Swal.fire({
-        icon: 'warning',
-        title: 'Status Required',
-        text: 'Please enter a status',
+        icon:               'warning',
+        title:              'Status Required',
+        text:               'Please select a status',
+        confirmButtonColor: '#6366f1',
+      });
+      return;
+    }
+
+    // ── Payment Date validation ──────────────────────────────────────────
+    if (!paymentDate.trim()) {
+      Swal.fire({
+        icon:               'warning',
+        title:              'Date Required',
+        text:               'Please select a Payment Date!',
         confirmButtonColor: '#6366f1',
       });
       return;
     }
 
     Swal.fire({
-      title: 'Updating...',
+      title:             'Updating...',
       allowOutsideClick: false,
-      didOpen: () => Swal.showLoading(),
+      didOpen:           () => Swal.showLoading(),
     });
 
+    // ── Payload ──────────────────────────────────────────────────────────
+    const payload = {
+      UID:         selectedRow.uid,
+      status:      status.trim(),
+      remark:      remark.trim(),
+      paymentDate: paymentDate.trim(),   // ✅ YYYY-MM-DD - backend converts
+    };
+
+    console.log("📤 Payload:", payload);
+
     try {
-      await updateActualBankIn({
-        UID: selectedRow.uid,
-        status: status.trim(),
-        remark: remark.trim(),
-      }).unwrap();
+      const result = await updateActualBankIn(payload).unwrap();
+      console.log("✅ Result:", result);
 
       await Swal.fire({
-        icon: 'success',
-        title: 'Success!',
-        text: 'Actual Bank In updated successfully!',
+        icon:               'success',
+        title:              'Success!',
+        text:               'Actual Bank In updated successfully!',
         confirmButtonColor: '#10b981',
-        timer: 2200,
-        showConfirmButton: false,
+        timer:              2200,
+        showConfirmButton:  false,
       });
 
       closeModal();
       refetch();
     } catch (err) {
-      console.error('Update failed:', err);
+      console.error('❌ Update failed:', err);
 
       let errorMessage = 'Something went wrong. Please try again.';
       if (err?.data?.message) errorMessage = err.data.message;
-      else if (err?.error) errorMessage = err.error;
+      else if (err?.error)    errorMessage = err.error;
 
       Swal.fire({
-        icon: 'error',
-        title: 'Update Failed',
-        text: errorMessage,
+        icon:               'error',
+        title:              'Update Failed',
+        text:               errorMessage,
         confirmButtonColor: '#ef4444',
       });
     }
   };
 
+  // ── Total Amount ───────────────────────────────────────────────────────
   const totalNetAmount = pendingPayments.reduce((sum, item) => {
     return sum + Number(item.NetAmount?.replace(/[₹,]/g, "") || 0);
   }, 0);
 
+  // ── Loading ────────────────────────────────────────────────────────────
   if (isLoading) {
     return (
       <div className={`min-h-screen flex items-center justify-center ${
@@ -141,6 +157,7 @@ const Actual_Payment_in = () => {
     );
   }
 
+  // ── Error ──────────────────────────────────────────────────────────────
   if (isError) {
     return (
       <div className={`min-h-screen flex items-center justify-center p-6 ${
@@ -153,10 +170,10 @@ const Actual_Payment_in = () => {
           <p className={`mb-6 ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>
             Unable to fetch pending actual bank entries.
           </p>
-          <button 
+          <button
             onClick={refetch}
             className={`px-8 py-3 rounded-xl font-medium shadow-lg transition-all ${
-              isDarkMode 
+              isDarkMode
                 ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-700 hover:to-purple-700'
                 : 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:from-indigo-600 hover:to-purple-600'
             }`}
@@ -168,6 +185,7 @@ const Actual_Payment_in = () => {
     );
   }
 
+  // ── Empty ──────────────────────────────────────────────────────────────
   if (pendingPayments.length === 0) {
     return (
       <div className={`min-h-screen flex items-center justify-center p-6 ${
@@ -180,10 +198,10 @@ const Actual_Payment_in = () => {
           <p className={`mb-8 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>
             All planned payments have actual status filled.
           </p>
-          <button 
+          <button
             onClick={refetch}
             className={`px-8 py-3 rounded-xl font-medium transition border ${
-              isDarkMode 
+              isDarkMode
                 ? 'bg-gray-800/70 text-gray-200 hover:bg-gray-700 border-indigo-600/50'
                 : 'bg-gray-200 text-gray-800 hover:bg-gray-300 border-gray-400'
             }`}
@@ -195,12 +213,13 @@ const Actual_Payment_in = () => {
     );
   }
 
+  // ── Main Render ────────────────────────────────────────────────────────
   return (
     <div className={`min-h-screen relative overflow-hidden py-8 px-4 sm:px-6 lg:px-8 xl:px-10 w-full ${
       isDarkMode ? 'bg-gradient-to-br from-black via-indigo-950 to-purple-950' : 'bg-gradient-to-br from-gray-50 via-white to-gray-100'
     }`}>
 
-      {/* Background orbs - only in dark mode */}
+      {/* Background orbs */}
       {isDarkMode && (
         <div className="absolute inset-0 pointer-events-none overflow-hidden">
           <div className="absolute -top-20 -left-20 w-[500px] h-[500px] bg-purple-700 rounded-full mix-blend-multiply blur-3xl opacity-30 animate-pulse-slow"></div>
@@ -214,13 +233,11 @@ const Actual_Payment_in = () => {
         {[...Array(25)].map((_, i) => (
           <div
             key={i}
-            className={`absolute w-1.5 h-1.5 md:w-2 md:h-2 rounded-full opacity-15 ${
-              isDarkMode ? 'bg-white' : 'bg-gray-900'
-            }`}
+            className={`absolute w-1.5 h-1.5 md:w-2 md:h-2 rounded-full opacity-15 ${isDarkMode ? 'bg-white' : 'bg-gray-900'}`}
             style={{
-              left: `${Math.random() * 100}%`,
-              top: `${Math.random() * 100}%`,
-              animation: `float ${12 + Math.random() * 15}s linear infinite`,
+              left:           `${Math.random() * 100}%`,
+              top:            `${Math.random() * 100}%`,
+              animation:      `float ${12 + Math.random() * 15}s linear infinite`,
               animationDelay: `${Math.random() * 10}s`,
             }}
           />
@@ -240,26 +257,20 @@ const Actual_Payment_in = () => {
               }`}>
                 Actual Bank In
               </h1>
-              <p className={`mt-2 text-base sm:text-lg lg:text-xl ${
-                isDarkMode ? 'text-indigo-300/80' : 'text-indigo-700/80'
-              }`}>
+              <p className={`mt-2 text-base sm:text-lg lg:text-xl ${isDarkMode ? 'text-indigo-300/80' : 'text-indigo-700/80'}`}>
                 Pending Actual Entries Updates • {pendingPayments.length} records
               </p>
             </div>
 
             <div className={`p-6 lg:p-8 rounded-2xl border shadow-xl min-w-[280px] lg:min-w-[360px] text-center lg:text-left ${
-              isDarkMode 
-                ? 'bg-gradient-to-br from-emerald-900/60 to-teal-900/60 border-emerald-700/40' 
+              isDarkMode
+                ? 'bg-gradient-to-br from-emerald-900/60 to-teal-900/60 border-emerald-700/40'
                 : 'bg-gradient-to-br from-emerald-100/60 to-teal-100/60 border-emerald-300'
             }`}>
-              <p className={`text-xs uppercase tracking-wider font-semibold mb-2 opacity-90 ${
-                isDarkMode ? 'text-emerald-200' : 'text-emerald-800'
-              }`}>
+              <p className={`text-xs uppercase tracking-wider font-semibold mb-2 opacity-90 ${isDarkMode ? 'text-emerald-200' : 'text-emerald-800'}`}>
                 Total Pending Amount
               </p>
-              <p className={`text-3xl sm:text-4xl lg:text-5xl font-black ${
-                isDarkMode ? 'text-white' : 'text-emerald-900'
-              }`}>
+              <p className={`text-3xl sm:text-4xl lg:text-5xl font-black ${isDarkMode ? 'text-white' : 'text-emerald-900'}`}>
                 ₹{totalNetAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
               </p>
             </div>
@@ -275,46 +286,20 @@ const Actual_Payment_in = () => {
               <tr className={`text-white ${
                 isDarkMode ? 'bg-gradient-to-r from-indigo-950 via-purple-950 to-indigo-950' : 'bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-600'
               }`}>
-                {[
-                  "UID",
-                  "Site Name",
-                  "Amount",
-                  "CGST",
-                  "SGST",
-                  "Net Amount",
-                  "RCC A/c",
-                  "Mode",
-                  "Chq No",
-                  "Chq Date",
-                  "Photo",
-                  "Planned",
-                  "Action",
-                ].map((header) => (
-                  <th
-                    key={header}
-                    className="px-4 py-5 lg:px-6 lg:py-6 text-left text-sm lg:text-base font-semibold uppercase tracking-wider border-b border-indigo-700/50 whitespace-nowrap"
-                  >
+                {["UID","Site Name","Amount","CGST","SGST","Net Amount","RCC A/c","Mode","Chq No","Chq Date","Photo","Planned","Action"].map((header) => (
+                  <th key={header} className="px-4 py-5 lg:px-6 lg:py-6 text-left text-sm lg:text-base font-semibold uppercase tracking-wider border-b border-indigo-700/50 whitespace-nowrap">
                     {header}
                   </th>
                 ))}
               </tr>
             </thead>
 
-            <tbody className={`divide-y ${
-              isDarkMode ? 'divide-gray-800/50 bg-gray-900/10' : 'divide-gray-200 bg-white/50'
-            }`}>
+            <tbody className={`divide-y ${isDarkMode ? 'divide-gray-800/50 bg-gray-900/10' : 'divide-gray-200 bg-white/50'}`}>
               {pendingPayments.map((row) => (
-                <tr
-                  key={row.uid}
-                  className={`hover transition-colors duration-150 ${
-                    isDarkMode ? 'hover:bg-indigo-950/30' : 'hover:bg-indigo-50/30'
-                  }`}
-                >
+                <tr key={row.uid} className={`transition-colors duration-150 ${isDarkMode ? 'hover:bg-indigo-950/30' : 'hover:bg-indigo-50/30'}`}>
                   <td className="px-4 py-5 lg:px-6 lg:py-6">
                     <span className={`inline-block px-3 py-1.5 text-xs lg:text-sm rounded font-medium border ${
-                      isDarkMode 
-                        ? 'bg-indigo-900/50 text-indigo-300 border-indigo-700/40' 
-                        : 'bg-indigo-100 text-indigo-700 border-indigo-300'
+                      isDarkMode ? 'bg-indigo-900/50 text-indigo-300 border-indigo-700/40' : 'bg-indigo-100 text-indigo-700 border-indigo-300'
                     }`}>
                       {row.uid}
                     </span>
@@ -329,9 +314,7 @@ const Actual_Payment_in = () => {
                   <td className={`px-4 py-5 lg:px-6 lg:py-6 text-base ${isDarkMode ? 'text-gray-300' : 'text-gray-700'}`}>{row.SGST || "-"}</td>
                   <td className="px-4 py-5 lg:px-6 lg:py-6">
                     <span className={`inline-block px-4 py-1.5 text-sm lg:text-base font-medium rounded border ${
-                      isDarkMode 
-                        ? 'bg-emerald-900/40 text-emerald-300 border-emerald-700/40' 
-                        : 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                      isDarkMode ? 'bg-emerald-900/40 text-emerald-300 border-emerald-700/40' : 'bg-emerald-100 text-emerald-700 border-emerald-300'
                     }`}>
                       {row.NetAmount || "-"}
                     </span>
@@ -341,9 +324,7 @@ const Actual_Payment_in = () => {
                   </td>
                   <td className="px-4 py-5 lg:px-6 lg:py-6">
                     <span className={`inline-block px-3 py-1.5 text-xs lg:text-sm rounded border ${
-                      isDarkMode 
-                        ? 'bg-purple-900/50 text-purple-300 border-purple-700/40' 
-                        : 'bg-purple-100 text-purple-700 border-purple-300'
+                      isDarkMode ? 'bg-purple-900/50 text-purple-300 border-purple-700/40' : 'bg-purple-100 text-purple-700 border-purple-300'
                     }`}>
                       {row.PaymentMode || "-"}
                     </span>
@@ -373,9 +354,7 @@ const Actual_Payment_in = () => {
                   </td>
                   <td className="px-4 py-5 lg:px-6 lg:py-6 text-center">
                     <span className={`inline-block px-3 py-1.5 text-xs lg:text-sm rounded border ${
-                      isDarkMode 
-                        ? 'bg-purple-900/40 text-purple-300 border-purple-700/40' 
-                        : 'bg-purple-100 text-purple-700 border-purple-300'
+                      isDarkMode ? 'bg-purple-900/40 text-purple-300 border-purple-700/40' : 'bg-purple-100 text-purple-700 border-purple-300'
                     }`}>
                       {row.planned2 || "-"}
                     </span>
@@ -384,7 +363,7 @@ const Actual_Payment_in = () => {
                     <button
                       onClick={() => openUpdateModal(row)}
                       className={`p-3 rounded-lg transition shadow-md hover:scale-105 ${
-                        isDarkMode 
+                        isDarkMode
                           ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white hover:from-indigo-700 hover:to-purple-700'
                           : 'bg-gradient-to-r from-indigo-500 to-purple-500 text-white hover:from-indigo-600 hover:to-purple-600'
                       }`}
@@ -400,43 +379,42 @@ const Actual_Payment_in = () => {
         </div>
       </div>
 
-      {/* Modal */}
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {/* Modal - with Payment Date Field */}
+      {/* ══════════════════════════════════════════════════════════════ */}
       {selectedRow && (
         <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6 lg:p-8">
           <div className={`rounded-2xl shadow-2xl w-full max-w-3xl lg:max-w-5xl border overflow-hidden ${
             isDarkMode ? 'bg-gradient-to-b from-gray-900 to-black border-indigo-700/40' : 'bg-gradient-to-b from-white to-gray-100 border-gray-300'
           }`}>
+
+            {/* Modal Header */}
             <div className={`p-6 lg:p-8 flex justify-between items-center border-b ${
               isDarkMode ? 'bg-gradient-to-r from-indigo-950 to-purple-950 border-indigo-700/50' : 'bg-gradient-to-r from-indigo-100 to-purple-100 border-gray-300'
             }`}>
-              <h3 className={`text-2xl lg:text-3xl font-bold ${
-                isDarkMode ? 'text-white' : 'text-indigo-800'
-              }`}>
+              <h3 className={`text-2xl lg:text-3xl font-bold ${isDarkMode ? 'text-white' : 'text-indigo-800'}`}>
                 Update Actual Bank In
               </h3>
               <button
                 onClick={closeModal}
-                className={`transition p-2 ${
-                  isDarkMode ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-900'
-                }`}
+                className={`transition p-2 ${isDarkMode ? 'text-gray-400 hover:text-white' : 'text-gray-600 hover:text-gray-900'}`}
               >
                 <X className="w-8 h-8" />
               </button>
             </div>
 
-            <div className="p-6 lg:p-10 space-y-8">
+            {/* Modal Body */}
+            <div className="p-6 lg:p-10 space-y-8 max-h-[85vh] overflow-y-auto">
+
+              {/* Info Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 lg:gap-8">
-                <div className={`p-5 lg:p-6 rounded-xl border ${
-                  isDarkMode ? 'bg-gray-800/60 border-gray-700/50' : 'bg-gray-50 border-gray-200'
-                }`}>
+                <div className={`p-5 lg:p-6 rounded-xl border ${isDarkMode ? 'bg-gray-800/60 border-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
                   <p className={`text-sm lg:text-base uppercase mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>UID</p>
                   <p className={`text-xl lg:text-2xl font-medium break-all ${isDarkMode ? 'text-indigo-300' : 'text-indigo-700'}`}>
                     {selectedRow.uid}
                   </p>
                 </div>
-                <div className={`p-5 lg:p-6 rounded-xl border ${
-                  isDarkMode ? 'bg-gray-800/60 border-gray-700/50' : 'bg-gray-50 border-gray-200'
-                }`}>
+                <div className={`p-5 lg:p-6 rounded-xl border ${isDarkMode ? 'bg-gray-800/60 border-gray-700/50' : 'bg-gray-50 border-gray-200'}`}>
                   <p className={`text-sm lg:text-base uppercase mb-2 ${isDarkMode ? 'text-gray-400' : 'text-gray-600'}`}>Net Amount</p>
                   <p className={`text-2xl lg:text-3xl font-bold ${isDarkMode ? 'text-emerald-400' : 'text-emerald-600'}`}>
                     {selectedRow.NetAmount}
@@ -444,6 +422,7 @@ const Actual_Payment_in = () => {
                 </div>
               </div>
 
+              {/* Status Dropdown */}
               <div className="space-y-4">
                 <label className={`block text-base lg:text-lg font-medium ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>
                   Status <span className="text-red-400">*</span>
@@ -452,7 +431,7 @@ const Actual_Payment_in = () => {
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   className={`w-full px-5 py-4 rounded-lg focus:outline-none focus:ring-2 text-base lg:text-lg ${
-                    isDarkMode 
+                    isDarkMode
                       ? 'bg-gray-800/70 border-gray-700 text-gray-200 focus:ring-indigo-500'
                       : 'bg-white border-gray-300 text-gray-800 focus:ring-indigo-500'
                   }`}
@@ -466,6 +445,32 @@ const Actual_Payment_in = () => {
                 </select>
               </div>
 
+              {/* ✅ NEW - Payment Date (S Column) */}
+              <div className="space-y-4">
+                <label className={`flex items-center gap-2 text-base lg:text-lg font-medium ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>
+                  <Calendar className={`w-5 h-5 ${isDarkMode ? 'text-indigo-400' : 'text-indigo-600'}`} />
+                  Payment Date <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="date"
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className={`w-full px-5 py-4 rounded-lg border-2 focus:outline-none focus:ring-2 text-base lg:text-lg transition-all ${
+                    isDarkMode
+                      ? 'bg-gray-800/70 border-gray-700 text-gray-200 focus:ring-indigo-500 focus:border-indigo-500'
+                      : 'bg-white border-gray-300 text-gray-800 focus:ring-indigo-500 focus:border-indigo-500'
+                  } ${
+                    !paymentDate
+                      ? isDarkMode ? 'border-rose-700/60' : 'border-rose-300'
+                      : isDarkMode ? 'border-emerald-700/60' : 'border-emerald-400'
+                  }`}
+                />
+                <p className={`text-xs ${isDarkMode ? 'text-gray-500' : 'text-gray-500'}`}>
+                  This date will be saved in <span className={`font-semibold ${isDarkMode ? 'text-indigo-400' : 'text-indigo-600'}`}>S column</span> of the sheet.
+                </p>
+              </div>
+
+              {/* Remark */}
               <div className="space-y-4">
                 <label className={`block text-base lg:text-lg font-medium ${isDarkMode ? 'text-gray-200' : 'text-gray-800'}`}>
                   Remark (optional)
@@ -476,16 +481,15 @@ const Actual_Payment_in = () => {
                   rows={4}
                   placeholder="Add any note or reason..."
                   className={`w-full px-5 py-4 rounded-lg focus:outline-none focus:ring-2 resize-y text-base lg:text-lg ${
-                    isDarkMode 
+                    isDarkMode
                       ? 'bg-gray-800/70 border-gray-700 text-gray-200 focus:ring-indigo-500'
                       : 'bg-white border-gray-300 text-gray-800 focus:ring-indigo-500'
                   }`}
                 />
               </div>
 
-              <div className={`flex flex-col sm:flex-row justify-end gap-5 pt-6 border-t ${
-                isDarkMode ? 'border-gray-800' : 'border-gray-200'
-              }`}>
+              {/* Action Buttons */}
+              <div className={`flex flex-col sm:flex-row justify-end gap-5 pt-6 border-t ${isDarkMode ? 'border-gray-800' : 'border-gray-200'}`}>
                 <button
                   onClick={closeModal}
                   className={`px-8 py-4 rounded-lg transition text-base lg:text-lg font-medium ${
@@ -500,7 +504,7 @@ const Actual_Payment_in = () => {
                   className={`px-10 py-4 rounded-lg font-medium flex items-center justify-center gap-3 transition-all text-base lg:text-lg min-w-[180px] ${
                     isUpdating
                       ? isDarkMode ? 'bg-indigo-700/70 text-white cursor-not-allowed' : 'bg-indigo-300 text-white cursor-not-allowed'
-                      : isDarkMode 
+                      : isDarkMode
                         ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-lg hover:shadow-2xl hover:scale-[1.02]'
                         : 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 text-white shadow-lg hover:shadow-2xl hover:scale-[1.02]'
                   }`}
@@ -524,14 +528,14 @@ const Actual_Payment_in = () => {
       <style jsx global>{`
         @keyframes float {
           0%, 100% { transform: translate(0, 0); }
-          50% { transform: translate(${Math.random() > 0.5 ? '' : '-'}30px, -60px); }
+          50%       { transform: translate(${Math.random() > 0.5 ? '' : '-'}30px, -60px); }
         }
         .animate-pulse-slow {
           animation: pulse 18s cubic-bezier(0.4, 0, 0.6, 1) infinite;
         }
         @keyframes pulse {
           0%, 100% { opacity: 0.25; transform: scale(1); }
-          50% { opacity: 0.45; transform: scale(1.1); }
+          50%       { opacity: 0.45; transform: scale(1.1); }
         }
       `}</style>
     </div>

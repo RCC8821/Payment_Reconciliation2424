@@ -14,6 +14,7 @@ import {
   FileText,
   CheckCircle,
   AlertCircle,
+  Calendar,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { PaymentSlice } from "../../features/Payment/PaymentSlice";
@@ -59,11 +60,15 @@ const Reconciliation = () => {
   const [filterToDate, setFilterToDate]               = useState("");
   const [selectedItem, setSelectedItem]               = useState(null);
   const [isModalOpen, setIsModalOpen]                 = useState(false);
-  const [editForm, setEditForm]                       = useState({
+
+  // ── editForm now includes PaymentDate ─────────────────────────────────
+  const [editForm, setEditForm] = useState({
     BANK_CLOSING_BALANCE: "",
     Remark:               "",
     Status:               "---- Select -----",
+    PaymentDate:          "",   // ← NEW: H column date
   });
+
   const [saveStatus, setSaveStatus] = useState("");
 
   // ── Mutations ─────────────────────────────────────────────────────────
@@ -148,6 +153,17 @@ const Reconciliation = () => {
       `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`
     );
     return isNaN(d.getTime()) ? null : d;
+  };
+
+  // ── Helper: Convert DD/MM/YYYY → YYYY-MM-DD (for <input type="date">) ─
+  const toInputDateFormat = (dateStr) => {
+    if (!dateStr) return "";
+    if (dateStr.includes("/")) {
+      const [d, m, y] = dateStr.split("/");
+      if (d && m && y)
+        return `${y}-${m.padStart(2, "0")}-${d.padStart(2, "0")}`;
+    }
+    return dateStr; // already YYYY-MM-DD
   };
 
   // ── Debounce ──────────────────────────────────────────────────────────
@@ -253,6 +269,8 @@ const Reconciliation = () => {
       BANK_CLOSING_BALANCE: "",
       Remark:               item.Remark || "",
       Status:               item.Status || "---- Select -----",
+      // Pre-fill PaymentDate from existing item data (convert to input format)
+      PaymentDate: toInputDateFormat(item.paymentDate || ""),
     });
     setSaveStatus("");
     setIsModalOpen(true);
@@ -266,92 +284,123 @@ const Reconciliation = () => {
       BANK_CLOSING_BALANCE: "",
       Remark:               "",
       Status:               "---- Select -----",
+      PaymentDate:          "",
     });
   };
 
   // ── Save Handler ──────────────────────────────────────────────────────
-  const handleSaveReconciliation = async (e) => {
-    e.preventDefault();
+// ── Save Handler ──────────────────────────────────────────────────────
+const handleSaveReconciliation = async (e) => {
+  e.preventDefault();
 
-    if (
-      editForm.Status === "---- Select -----" ||
-      editForm.Status === "---- Select ----- "
-    ) {
-      Swal.fire({
-        icon:               "warning",
-        title:              "Status Required",
-        text:               "Please select a valid Status!",
-        confirmButtonColor: "#6366f1",
-      });
-      return;
-    }
-
+  if (!editForm.Status || editForm.Status.trim() === "---- Select -----") {
     Swal.fire({
-      title:             "Saving...",
-      allowOutsideClick: false,
-      didOpen:           () => Swal.showLoading(),
+      icon:               "warning",
+      title:              "Status Required",
+      text:               "Please select a valid Status!",
+      confirmButtonColor: "#6366f1",
     });
+    return;
+  }
 
-    // ✅ Same payload jo Express backend expect karta hai
-    const payload = {
-  paymentDetails:                (selectedItem?.paymentDetails || "").trim(),
-  bankDetails:                   (selectedItem?.bankDetails    || "").trim(),
-  bankClosingBalanceAfterPayment: editForm.BANK_CLOSING_BALANCE
-                                   .replace("₹", "")
-                                   .trim(),
-  status:   editForm.Status,
-  remark:   (selectedItem?.paidAmount || "").replace(/[₹,]/g, "").trim(), // ✅ paidAmount ja raha hai
-  firmName: (selectedItem?.contractorName || "").trim(),
-};
+  if (!editForm.PaymentDate?.trim()) {
+    Swal.fire({
+      icon:               "warning",
+      title:              "Date Required",
+      text:               "Please select a Payment Date!",
+      confirmButtonColor: "#6366f1",
+    });
+    return;
+  }
 
-    console.log("📤 Payload being sent:", payload);
+  if (!editForm.BANK_CLOSING_BALANCE?.trim()) {
+    Swal.fire({
+      icon:               "warning",
+      title:              "Balance Not Ready",
+      text:               "Please wait for bank balance to load!",
+      confirmButtonColor: "#6366f1",
+    });
+    return;
+  }
 
-    try {
-      await updateReconciliation(payload).unwrap();
+  Swal.fire({
+    title:             "Saving...",
+    allowOutsideClick: false,
+    didOpen:           () => Swal.showLoading(),
+  });
 
-      const bankName = selectedItem.bankDetails;
+  // Clean closing balance
+  const cleanBalance = editForm.BANK_CLOSING_BALANCE
+    .replace(/₹/g, "")
+    .replace(/,/g, "")
+    .trim();
 
-      if (selectedBank && bankName === selectedBank) {
-        await triggerBankBalance(bankName, {
-          forceRefetch: true,
-        }).unwrap();
-        await new Promise((r) => setTimeout(r, 6000));
-        await triggerBankBalance(bankName, {
-          forceRefetch: true,
-        }).unwrap();
-      }
+  // Clean paid amount (from selectedItem)
+  const cleanPaidAmount = (selectedItem?.paidAmount || "")
+    .toString()
+    .replace(/₹/g, "")
+    .replace(/,/g, "")
+    .trim();
 
-      dispatch(
-        PaymentSlice.util.invalidateTags([
-          { type: "BankBalance", id: bankName },
-        ])
-      );
-
-      await Swal.fire({
-        icon:               "success",
-        title:              "Saved!",
-        text:               "Data saved to Actual Out sheet successfully!",
-        confirmButtonColor: "#10b981",
-        timer:              2200,
-        showConfirmButton:  false,
-      });
-
-      handleModalClose();
-    } catch (error) {
-      console.error("Save failed:", error);
-      let msg = "Something went wrong!";
-      if (error?.data?.message) msg = error.data.message;
-      else if (error?.error)    msg = error.error;
-
-      Swal.fire({
-        icon:               "error",
-        title:              "Save Failed",
-        text:               msg,
-        confirmButtonColor: "#ef4444",
-      });
-    }
+  const payload = {
+    paymentDetails:                 (selectedItem?.paymentDetails || "").trim(),
+    bankDetails:                    (selectedItem?.bankDetails    || "").trim(),
+    bankClosingBalanceAfterPayment: cleanBalance,
+    status:                         editForm.Status.trim(),
+    firmName:                       (selectedItem?.contractorName || "").trim(),
+    paidAmount:                     cleanPaidAmount,              // ✅ G column
+    paymentDate:                    editForm.PaymentDate.trim(),  // ✅ H column
+    remark:                         (editForm.Remark || "").trim(),
   };
 
+  console.log("═══════════════════════════════════");
+  console.log("📤 Payload:", JSON.stringify(payload, null, 2));
+  console.log("═══════════════════════════════════");
+
+  try {
+    const result = await updateReconciliation(payload).unwrap();
+    console.log("✅ Result:", result);
+
+    const bankName = selectedItem.bankDetails;
+
+    if (selectedBank && bankName === selectedBank) {
+      await triggerBankBalance(bankName, { forceRefetch: true }).unwrap();
+      await new Promise((r) => setTimeout(r, 6000));
+      await triggerBankBalance(bankName, { forceRefetch: true }).unwrap();
+    }
+
+    dispatch(
+      PaymentSlice.util.invalidateTags([
+        { type: "BankBalance", id: bankName },
+      ])
+    );
+
+    await Swal.fire({
+      icon:               "success",
+      title:              "Saved!",
+      text:               "Data saved to Actual Out sheet successfully!",
+      confirmButtonColor: "#10b981",
+      timer:              2200,
+      showConfirmButton:  false,
+    });
+
+    handleModalClose();
+  } catch (error) {
+    console.error("❌ Save failed:", error);
+    let msg = "Something went wrong!";
+    if (error?.data?.message) msg = error.data.message;
+    else if (error?.data?.error) msg = error.data.error;
+    else if (error?.error)       msg = error.error;
+    else if (error?.message)     msg = error.message;
+
+    Swal.fire({
+      icon:               "error",
+      title:              "Save Failed",
+      text:               msg,
+      confirmButtonColor: "#ef4444",
+    });
+  }
+};
   // ── Loading screen ────────────────────────────────────────────────────
   if (isLoading) {
     return (
@@ -815,7 +864,9 @@ const Reconciliation = () => {
           </div>
         )}
 
+        {/* ══════════════════════════════════════════════════════════════ */}
         {/* ── Modal ── */}
+        {/* ══════════════════════════════════════════════════════════════ */}
         {isModalOpen && selectedItem && (
           <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div
@@ -853,7 +904,7 @@ const Reconciliation = () => {
               </div>
 
               {/* Modal Body */}
-              <div className="p-6 space-y-6">
+              <div className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
 
                 {/* Status Alerts */}
                 {saveStatus === "success" && (
@@ -945,6 +996,59 @@ const Reconciliation = () => {
                   />
                 </div>
 
+                {/* ── Payment Date (H Column) ── NEW FIELD ── */}
+                <div>
+                  <label
+                    className={`block text-sm font-medium mb-2 flex items-center gap-2 ${
+                      isDarkMode ? "text-gray-300" : "text-gray-700"
+                    }`}
+                  >
+                    <Calendar
+                      className={`w-4 h-4 ${
+                        isDarkMode ? "text-indigo-400" : "text-indigo-600"
+                      }`}
+                    />
+                    Payment Date
+                    <span className="text-rose-500 ml-0.5">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={editForm.PaymentDate}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, PaymentDate: e.target.value })
+                    }
+                    className={`w-full px-5 py-4 rounded-xl border-2 focus:outline-none 
+                      focus:ring-2 transition-all ${
+                      isDarkMode
+                        ? "bg-gray-900/70 border-gray-700 text-white focus:ring-indigo-500 focus:border-indigo-500"
+                        : "bg-white border-gray-300 text-gray-900 focus:ring-indigo-400 focus:border-indigo-400"
+                    } ${
+                      !editForm.PaymentDate
+                        ? isDarkMode
+                          ? "border-rose-700/60"
+                          : "border-rose-300"
+                        : ""
+                    }`}
+                  />
+                  {/* Show pre-filled hint */}
+                  {selectedItem?.paymentDate && (
+                    <p
+                      className={`text-xs mt-1 ${
+                        isDarkMode ? "text-gray-500" : "text-gray-400"
+                      }`}
+                    >
+                      Original payment date:{" "}
+                      <span
+                        className={
+                          isDarkMode ? "text-indigo-400" : "text-indigo-600"
+                        }
+                      >
+                        {selectedItem.paymentDate}
+                      </span>
+                    </p>
+                  )}
+                </div>
+
                 {/* Remark + Status */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                   <div>
@@ -977,6 +1081,7 @@ const Reconciliation = () => {
                       }`}
                     >
                       Reconciliation Status
+                      <span className="text-rose-500 ml-1">*</span>
                     </label>
                     <select
                       value={editForm.Status}
