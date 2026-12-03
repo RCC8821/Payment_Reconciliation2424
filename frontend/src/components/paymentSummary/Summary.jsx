@@ -1,6 +1,5 @@
 
 
-
 // Summary.jsx  — complete updated file
 import React, { useState, useMemo, useRef, useEffect } from "react";
 import {
@@ -228,6 +227,679 @@ const StatCard = ({ title, amount, color, icon, isBalance = false, isDarkMode, b
 
 
 
+// const LedgerPayment = ({ isDarkMode }) => {
+//   const { data: lazerApiData, isLoading, isError, refetch } = useGetLazerDataQuery();
+
+//   const [filters, setFilters] = useState({
+//     siteNames: [],
+//     vendorNames: [],
+//     expHeads: [],
+//   });
+
+//   const [showAll, setShowAll] = useState(false);
+
+//   // ── Parse raw rows ────────────────────────────────────────
+//   const rawData = useMemo(() => {
+//     if (!lazerApiData?.transactions || !Array.isArray(lazerApiData.transactions))
+//       return [];
+
+//     return lazerApiData.transactions.map((item) => ({
+//       date                : item.date || "—",
+//       projectName         : (item.projectName  || "—").toString().trim(),
+//       vendorName          : (item.vendorName   || "—").toString().trim(),
+//       expHead             : (item.expHead      || "—").toString().trim(),
+//       billAmount5         : parseAmount(item.billAmount5),         // E
+//       otherDebitAmount5   : parseAmount(item.otherDebitAmount5),   // F
+//       materialDebitAmount5: parseAmount(item.materialDebitAmount5),// G
+//       basicValue          : parseAmount(item.basicValue),          // H
+//       cgst                : parseAmount(item.cgst),                // I
+//       sgst                : parseAmount(item.sgst),                // J
+//       igst                : parseAmount(item.igst),                // K
+//       netAmount           : parseAmount(item.netAmount),           // L (Total Billed)
+//       transportWithout    : parseAmount(item.transportWithout),    // M
+//       transportGST        : parseAmount(item.transportGST),        // N
+//       sdAmount            : parseAmount(item.sdAmount),            // O
+//       actualPayableAmt    : parseAmount(item.actualPayableAmt),    // P
+//       tdsAmount           : parseAmount(item.tdsAmount),           // Q
+//       actualPayable       : parseAmount(item.actualPayable),       // R (Actual Payable)
+//       paidAmount          : parseAmount(item.paidAmount),          // S (Paid Amount)
+//     }));
+//   }, [lazerApiData]);
+
+//   // ── Cascading filters ─────────────────────────────────────
+//   const filterOptions = useMemo(() => {
+//     if (!Array.isArray(rawData)) {
+//       return {
+//         siteNames: ["All"],
+//         vendorNames: ["All"],
+//         expHeads: ["All"],
+//       };
+//     }
+
+//     const allSites = getUniqueIgnoreCase(
+//       rawData.map((t) => t.projectName).filter((s) => s && s !== "—")
+//     );
+
+//     let current = [...rawData];
+
+//     if (filters.siteNames.length > 0 && !filters.siteNames.includes("All")) {
+//       current = current.filter((t) =>
+//         matchesIgnoreCase(t.projectName, filters.siteNames)
+//       );
+//     }
+
+//     const vendors = getUniqueIgnoreCase(
+//       current.map((t) => t.vendorName).filter((v) => v && v !== "—")
+//     );
+
+//     if (filters.vendorNames.length > 0 && !filters.vendorNames.includes("All")) {
+//       current = current.filter((t) =>
+//         matchesIgnoreCase(t.vendorName, filters.vendorNames)
+//       );
+//     }
+
+//     const heads = getUniqueIgnoreCase(
+//       current.map((t) => t.expHead).filter((h) => h && h !== "—")
+//     );
+
+//     return {
+//       siteNames  : ["All", ...allSites],
+//       vendorNames: ["All", ...vendors],
+//       expHeads   : ["All", ...heads],
+//     };
+//   }, [rawData, filters.siteNames, filters.vendorNames]);
+
+//   // ── Filtered data ─────────────────────────────────────────
+//   const filteredData = useMemo(() => {
+//     if (!Array.isArray(rawData)) return [];
+
+//     let data = [...rawData];
+
+//     if (filters.siteNames.length > 0 && !filters.siteNames.includes("All")) {
+//       data = data.filter((t) =>
+//         matchesIgnoreCase(t.projectName, filters.siteNames)
+//       );
+//     }
+
+//     if (filters.vendorNames.length > 0 && !filters.vendorNames.includes("All")) {
+//       data = data.filter((t) =>
+//         matchesIgnoreCase(t.vendorName, filters.vendorNames)
+//       );
+//     }
+
+//     if (filters.expHeads.length > 0 && !filters.expHeads.includes("All")) {
+//       data = data.filter((t) =>
+//         matchesIgnoreCase(t.expHead, filters.expHeads)
+//       );
+//     }
+
+//     return data;
+//   }, [rawData, filters]);
+
+//   // ── Totals ────────────────────────────────────────────────
+//   const totalBillAmount5    = filteredData.reduce((s, t) => s + t.billAmount5,          0); // E
+//   const totalOtherDebit5    = filteredData.reduce((s, t) => s + t.otherDebitAmount5,    0); // F
+//   const totalMaterialDebit5 = filteredData.reduce((s, t) => s + t.materialDebitAmount5, 0); // G
+//   const totalBasicValue     = filteredData.reduce((s, t) => s + t.basicValue,           0); // H
+//   const totalCGST           = filteredData.reduce((s, t) => s + t.cgst,                 0); // I
+//   const totalSGST           = filteredData.reduce((s, t) => s + t.sgst,                 0); // J
+//   const totalIGST           = filteredData.reduce((s, t) => s + t.igst,                 0); // K
+//   const totalNetAmount      = filteredData.reduce((s, t) => s + t.netAmount,            0); // L
+//   const totalTransportWO    = filteredData.reduce((s, t) => s + t.transportWithout,     0); // M
+//   const totalTransportGST   = filteredData.reduce((s, t) => s + t.transportGST,         0); // N
+//   const totalSDAmount       = filteredData.reduce((s, t) => s + t.sdAmount,             0); // O
+//   const totalActualPayAmt   = filteredData.reduce((s, t) => s + t.actualPayableAmt,     0); // P
+//   const totalTDSAmount      = filteredData.reduce((s, t) => s + t.tdsAmount,            0); // Q
+//   const totalActualPayable  = filteredData.reduce((s, t) => s + t.actualPayable,        0); // R
+//   const totalPaidAmount     = filteredData.reduce((s, t) => s + t.paidAmount,           0); // S
+
+//   // ✅ Balance = Actual Payable (R) − Paid Amount (S)
+//   const totalBalance = totalActualPayable - totalPaidAmount;
+
+//   const activeFiltersCount =
+//     filters.siteNames.length +
+//     filters.vendorNames.length +
+//     filters.expHeads.length;
+
+//   const displayedData = showAll ? filteredData : filteredData.slice(0, 10);
+
+//   // ── Summary cards ─────────────────────────────────────────
+//   const summaryCards = [
+//     {
+//       label    : "Total Billed",
+//       value    : totalNetAmount,
+//       darkBg   : "from-purple-950/40 to-violet-900/30 border-purple-800/50",
+//       lightBg  : "from-purple-50 to-violet-100 border-purple-200",
+//       darkText : "text-purple-300",
+//       lightText: "text-purple-700",
+//       amtClass : isDarkMode ? "text-purple-300" : "text-purple-700",
+//     },
+//     {
+//       label    : "SD Amount",
+//       value    : totalSDAmount,
+//       darkBg   : "from-amber-950/40 to-yellow-900/30 border-amber-800/50",
+//       lightBg  : "from-amber-50 to-yellow-100 border-amber-200",
+//       darkText : "text-amber-300",
+//       lightText: "text-amber-700",
+//       amtClass : isDarkMode ? "text-amber-300" : "text-amber-700",
+//     },
+//     {
+//       label    : "TDS Amount",
+//       value    : totalTDSAmount,
+//       darkBg   : "from-orange-950/40 to-red-900/30 border-orange-800/50",
+//       lightBg  : "from-orange-50 to-red-100 border-orange-200",
+//       darkText : "text-orange-300",
+//       lightText: "text-orange-700",
+//       amtClass : isDarkMode ? "text-orange-300" : "text-orange-700",
+//     },
+//     {
+//       label    : "Actual Payable",
+//       value    : totalActualPayable,
+//       darkBg   : "from-blue-950/40 to-cyan-900/30 border-blue-800/50",
+//       lightBg  : "from-blue-50 to-cyan-100 border-blue-200",
+//       darkText : "text-blue-300",
+//       lightText: "text-blue-700",
+//       amtClass : isDarkMode ? "text-blue-300" : "text-blue-700",
+//     },
+//     {
+//       label    : "Paid Amount",
+//       value    : totalPaidAmount,
+//       darkBg   : "from-emerald-950/40 to-teal-900/30 border-emerald-800/50",
+//       lightBg  : "from-emerald-50 to-teal-100 border-emerald-200",
+//       darkText : "text-emerald-300",
+//       lightText: "text-emerald-700",
+//       amtClass : isDarkMode ? "text-emerald-400" : "text-emerald-700",
+//     },
+//     {
+//       label    : "Balance",
+//       value    : totalBalance,
+//       darkBg   : totalBalance >= 0
+//         ? "from-rose-950/40 to-pink-900/30 border-rose-800/50"
+//         : "from-emerald-950/40 to-teal-900/30 border-emerald-800/50",
+//       lightBg  : totalBalance >= 0
+//         ? "from-rose-50 to-pink-100 border-rose-200"
+//         : "from-emerald-50 to-teal-100 border-emerald-200",
+//       darkText : totalBalance >= 0 ? "text-rose-300" : "text-emerald-300",
+//       lightText: totalBalance >= 0 ? "text-rose-700" : "text-emerald-700",
+//       amtClass : totalBalance >= 0 ? "text-rose-500" : "text-emerald-500",
+//       extra    : totalBalance > 0 ? "Pending" : totalBalance < 0 ? "Advance" : "Settled",
+//     },
+//   ];
+
+//   if (isLoading) {
+//     return (
+//       <div className="py-20 flex flex-col items-center justify-center">
+//         <div className="w-14 h-14 border-4 border-purple-500 border-t-transparent rounded-full animate-spin mb-5"></div>
+//         <p className={`text-lg ${isDarkMode ? "text-gray-300" : "text-gray-600"}`}>
+//           Loading ledger data...
+//         </p>
+//       </div>
+//     );
+//   }
+
+//   if (isError || !rawData.length) {
+//     return (
+//       <div className={`rounded-2xl p-10 text-center border max-w-lg mx-auto ${
+//         isDarkMode ? "bg-rose-950/20 border-rose-800/40" : "bg-rose-50 border-rose-200"
+//       }`}>
+//         <AlertCircle className={`w-12 h-12 mx-auto mb-4 ${isDarkMode ? "text-rose-400" : "text-rose-600"}`} />
+//         <h3 className={`text-xl font-bold mb-2 ${isDarkMode ? "text-rose-300" : "text-rose-800"}`}>
+//           {isError ? "Failed to load ledger data" : "No ledger records found"}
+//         </h3>
+//         <button
+//           onClick={refetch}
+//           className="mt-5 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl flex items-center gap-2 mx-auto transition-colors"
+//         >
+//           <RefreshCw size={18} /> Retry
+//         </button>
+//       </div>
+//     );
+//   }
+
+//   return (
+//     <div className="space-y-8">
+//       {/* ── Summary Cards ───────────────────────────────── */}
+//       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 lg:gap-6">
+//         {summaryCards.map(({ label, value, darkBg, lightBg, darkText, lightText, amtClass, extra }) => (
+//           <div
+//             key={label}
+//             className={`rounded-xl border shadow-lg p-5 lg:p-6 text-center transition-all hover:shadow-xl bg-gradient-to-br ${
+//               isDarkMode ? darkBg : lightBg
+//             }`}
+//           >
+//             <p className={`text-sm font-semibold uppercase tracking-wide mb-2 ${
+//               isDarkMode ? darkText : lightText
+//             }`}>
+//               {label}
+//             </p>
+
+//             <p className={`text-2xl lg:text-3xl font-black ${amtClass}`}>
+//               {label === "Balance"
+//                 ? formatSignedAmount(value)
+//                 : `₹${Number(value).toLocaleString("en-IN", {
+//                     minimumFractionDigits: 2,
+//                     maximumFractionDigits: 2,
+//                   })}`}
+//             </p>
+
+//             {label === "Balance" && (
+//               <p className={`text-xs mt-1.5 font-medium opacity-75 ${
+//                 isDarkMode ? darkText : lightText
+//               }`}>
+//                 {extra}
+//               </p>
+//             )}
+//           </div>
+//         ))}
+//       </div>
+
+//       {/* ── Filters ─────────────────────────────────────── */}
+//       <div className={`rounded-xl border shadow-lg p-6 lg:p-8 ${
+//         isDarkMode ? "bg-gray-900/40 border-gray-700/60" : "bg-white border-gray-200/80"
+//       }`}>
+//         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+//           <h3 className={`text-xl lg:text-2xl font-bold flex items-center gap-3 ${
+//             isDarkMode ? "text-white" : "text-gray-900"
+//           }`}>
+//             <Search className={`w-6 h-6 ${isDarkMode ? "text-purple-400" : "text-purple-600"}`} />
+//             Filter Ledger Records
+//             {activeFiltersCount > 0 && (
+//               <span className={`ml-3 px-3 py-1 text-xs font-semibold rounded-full ${
+//                 isDarkMode ? "bg-purple-900/80 text-purple-200" : "bg-purple-100 text-purple-800"
+//               }`}>
+//                 {activeFiltersCount} active
+//               </span>
+//             )}
+//           </h3>
+
+//           {activeFiltersCount > 0 && (
+//             <button
+//               onClick={() => setFilters({ siteNames: [], vendorNames: [], expHeads: [] })}
+//               className={`px-5 py-2 rounded-lg border flex items-center gap-2 text-sm font-medium transition-colors ${
+//                 isDarkMode
+//                   ? "border-gray-600 hover:bg-rose-950/30 text-rose-400 hover:border-rose-600"
+//                   : "border-gray-300 hover:bg-rose-50 text-rose-600 hover:border-rose-400"
+//               }`}
+//             >
+//               <X size={16} /> Clear All
+//             </button>
+//           )}
+//         </div>
+
+//         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
+//           <MultiSelectFilter
+//             label="Project / Site Name"
+//             value={filters.siteNames}
+//             onChange={(v) => setFilters({ siteNames: v, vendorNames: [], expHeads: [] })}
+//             options={filterOptions.siteNames}
+//             placeholder="Search & select projects..."
+//             isDarkMode={isDarkMode}
+//           />
+//           <MultiSelectFilter
+//             label="Vendor / Contractor"
+//             value={filters.vendorNames}
+//             onChange={(v) => setFilters((p) => ({ ...p, vendorNames: v, expHeads: [] }))}
+//             options={filterOptions.vendorNames}
+//             placeholder="Search & select vendors..."
+//             isDarkMode={isDarkMode}
+//           />
+//           <MultiSelectFilter
+//             label="Expense Head"
+//             value={filters.expHeads}
+//             onChange={(v) => setFilters((p) => ({ ...p, expHeads: v }))}
+//             options={filterOptions.expHeads}
+//             placeholder="Search & select heads..."
+//             isDarkMode={isDarkMode}
+//           />
+//         </div>
+//       </div>
+
+//       {/* ── Table ────────────────────────────────────────── */}
+//       <div className={`rounded-xl border shadow-lg overflow-hidden ${
+//         isDarkMode ? "bg-gray-900/30 border-gray-700/50" : "bg-white border-gray-200/70"
+//       }`}>
+//         <div className={`px-6 py-5 border-b font-semibold text-lg flex items-center justify-between ${
+//           isDarkMode
+//             ? "bg-gradient-to-r from-purple-950/70 to-violet-950/50 text-purple-200 border-gray-700/60"
+//             : "bg-gradient-to-r from-purple-50 to-violet-50 text-purple-800 border-purple-200/40"
+//         }`}>
+//           <div className="flex items-center gap-3">
+//             <BookOpen className={`w-6 h-6 ${isDarkMode ? "text-purple-400" : "text-purple-600"}`} />
+//             Ledger Payment Records
+//           </div>
+//           <span className="text-sm font-medium opacity-90">
+//             Showing {displayedData.length} of {filteredData.length} records
+//           </span>
+//         </div>
+
+//         {filteredData.length === 0 ? (
+//           <div className="py-16 text-center">
+//             <p className={`text-lg ${isDarkMode ? "text-gray-400" : "text-gray-600"}`}>
+//               No matching records found
+//             </p>
+//           </div>
+//         ) : (
+//           <>
+//             <div className="overflow-x-auto">
+//               {/* Table Width increased for 20 Columns */}
+//               <table className="w-full min-w-[2800px]">
+//                 <thead className={isDarkMode ? "bg-gray-800/40" : "bg-gray-100/80"}>
+//                   <tr>
+//                     {[
+//                       { label: "Date",                 align: "left"  }, // A
+//                       { label: "Project / Site",        align: "left"  }, // B
+//                       { label: "Vendor",                align: "left"  }, // C
+//                       { label: "Exp. Head",             align: "left"  }, // D
+//                       { label: "Bill Amount 5",         align: "right" }, // E
+//                       { label: "Other Debit 5",         align: "right" }, // F
+//                       { label: "Material Debit 5",      align: "right" }, // G
+//                       { label: "Basic Value",           align: "right" }, // H
+//                       { label: "CGST",                  align: "right" }, // I
+//                       { label: "SGST",                  align: "right" }, // J
+//                       { label: "IGST",                  align: "right" }, // K
+//                       { label: "Net Amount",            align: "right" }, // L
+//                       { label: "Transport (W/O GST)",   align: "right" }, // M
+//                       { label: "Transport GST",         align: "right" }, // N
+//                       { label: "SD Amount",             align: "right" }, // O
+//                       { label: "Actual Payable Amt",    align: "right" }, // P
+//                       { label: "TDS",                   align: "right" }, // Q
+//                       { label: "Actual Payable",        align: "right" }, // R
+//                       { label: "Paid Amount",           align: "right" }, // S
+//                       { label: "Balance",               align: "right" }, // Calculated
+//                     ].map(({ label, align }) => (
+//                       <th
+//                         key={label}
+//                         className={`px-3 py-4 text-xs font-semibold uppercase tracking-wider whitespace-nowrap ${
+//                           align === "right" ? "text-right" : "text-left"
+//                         } ${isDarkMode ? "text-gray-400" : "text-gray-600"}`}
+//                       >
+//                         {label}
+//                       </th>
+//                     ))}
+//                   </tr>
+//                 </thead>
+
+//                 <tbody className={`divide-y ${isDarkMode ? "divide-gray-800/40" : "divide-gray-200/40"}`}>
+//                   {displayedData.map((item, idx) => {
+//                     // Balance = Actual Payable (R) - Paid Amount (S)
+//                     const rowBalance = item.actualPayable - item.paidAmount;
+
+//                     return (
+//                       <tr
+//                         key={idx}
+//                         className={`transition-colors ${
+//                           isDarkMode ? "hover:bg-purple-950/30" : "hover:bg-purple-50/40"
+//                         } ${idx % 2 === 0 ? "" : isDarkMode ? "bg-gray-800/10" : "bg-gray-50/60"}`}
+//                       >
+//                         {/* A – Date */}
+//                         <td className={`px-3 py-4 text-sm whitespace-nowrap ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           {item.date}
+//                         </td>
+
+//                         {/* B – Project */}
+//                         <td
+//                           title={item.projectName}
+//                           className={`px-3 py-4 text-sm font-medium max-w-[160px] truncate ${
+//                             isDarkMode ? "text-gray-200" : "text-gray-800"
+//                           }`}
+//                         >
+//                           {item.projectName}
+//                         </td>
+
+//                         {/* C – Vendor */}
+//                         <td
+//                           title={item.vendorName}
+//                           className={`px-3 py-4 text-sm font-medium max-w-[160px] truncate ${
+//                             isDarkMode ? "text-gray-200" : "text-gray-800"
+//                           }`}
+//                         >
+//                           {item.vendorName}
+//                         </td>
+
+//                         {/* D – Exp Head */}
+//                         <td
+//                           title={item.expHead}
+//                           className={`px-3 py-4 text-sm max-w-[130px] truncate ${
+//                             isDarkMode ? "text-gray-300" : "text-gray-700"
+//                           }`}
+//                         >
+//                           {item.expHead}
+//                         </td>
+
+//                         {/* E – Bill Amount 5 */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.billAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* F – Other Debit 5 */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.otherDebitAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* G – Material Debit 5 */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.materialDebitAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* H – Basic Value */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.basicValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* I – CGST */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* J – SGST */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* K – IGST */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                           ₹{item.igst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* L – Net Amount */}
+//                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-purple-300" : "text-purple-800"}`}>
+//                           ₹{item.netAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* M – Transport W/O GST */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
+//                           ₹{item.transportWithout.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* N – Transport GST */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
+//                           ₹{item.transportGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* O – SD Amount */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-amber-300" : "text-amber-700"}`}>
+//                           ₹{item.sdAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* P – Actual Payable Amt */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
+//                           ₹{item.actualPayableAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* Q – TDS */}
+//                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-orange-300" : "text-orange-700"}`}>
+//                           ₹{item.tdsAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* R – Actual Payable */}
+//                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
+//                           ₹{item.actualPayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* S – Paid Amount */}
+//                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-emerald-400" : "text-emerald-700"}`}>
+//                           ₹{item.paidAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                         </td>
+
+//                         {/* Balance = R − S */}
+//                         <td
+//                           className={`px-3 py-4 text-right text-sm font-bold ${
+//                             rowBalance > 0
+//                               ? "text-rose-500"
+//                               : rowBalance < 0
+//                               ? "text-emerald-500"
+//                               : isDarkMode
+//                               ? "text-gray-300"
+//                               : "text-gray-700"
+//                           }`}
+//                         >
+//                           {formatSignedAmount(rowBalance)}
+//                         </td>
+//                       </tr>
+//                     );
+//                   })}
+//                 </tbody>
+//               </table>
+//             </div>
+
+//             {filteredData.length > 10 && (
+//               <div className={`px-6 py-5 border-t text-center ${
+//                 isDarkMode ? "bg-gray-900/30 border-gray-700/50" : "bg-gray-50 border-gray-200"
+//               }`}>
+//                 <button
+//                   onClick={() => setShowAll(!showAll)}
+//                   className={`px-8 py-3 rounded-xl font-medium transition-all shadow-sm ${
+//                     isDarkMode
+//                       ? "bg-purple-600/80 hover:bg-purple-700 text-white"
+//                       : "bg-purple-600 hover:bg-purple-700 text-white"
+//                   }`}
+//                 >
+//                   {showAll ? "Show Top 10 Only" : `Show All ${filteredData.length} Records`}
+//                 </button>
+//               </div>
+//             )}
+//           </>
+//         )}
+
+//         {/* ── Footer totals ── */}
+//         <div className={`border-t overflow-x-auto ${
+//           isDarkMode ? "bg-gray-900/60 border-gray-700/60" : "bg-gray-50/80 border-gray-200"
+//         }`}>
+//           <table className="w-full min-w-[2800px]">
+//             <tbody>
+//               <tr className={isDarkMode ? "bg-gray-800/30" : "bg-purple-50/60"}>
+
+//                 {/* Label — spans 4 text cols (A, B, C, D) */}
+//                 <td
+//                   colSpan={4}
+//                   className={`px-3 py-4 text-sm font-bold uppercase tracking-wide ${
+//                     isDarkMode ? "text-purple-300" : "text-purple-800"
+//                   }`}
+//                 >
+//                   Filtered Totals ({filteredData.length} records)
+//                 </td>
+
+//                 {/* E – Bill Amount 5 */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalBillAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* F – Other Debit 5 */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalOtherDebit5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* G – Material Debit 5 */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalMaterialDebit5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* H – Basic Value */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalBasicValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* I – CGST */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalCGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* J – SGST */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalSGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* K – IGST */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
+//                   ₹{totalIGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* L – Net Amount */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-purple-300" : "text-purple-800"}`}>
+//                   ₹{totalNetAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* M – Transport W/O GST */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
+//                   ₹{totalTransportWO.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* N – Transport GST */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
+//                   ₹{totalTransportGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* O – SD Amount */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-amber-300" : "text-amber-700"}`}>
+//                   ₹{totalSDAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* P – Actual Payable Amt */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
+//                   ₹{totalActualPayAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* Q – TDS */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-orange-300" : "text-orange-700"}`}>
+//                   ₹{totalTDSAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* R – Actual Payable */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
+//                   ₹{totalActualPayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* S – Paid Amount */}
+//                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-emerald-400" : "text-emerald-700"}`}>
+//                   ₹{totalPaidAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+//                 </td>
+
+//                 {/* Balance */}
+//                 <td
+//                   className={`px-3 py-4 text-right text-sm font-bold ${
+//                     totalBalance > 0
+//                       ? "text-rose-500"
+//                       : totalBalance < 0
+//                       ? "text-emerald-500"
+//                       : isDarkMode
+//                       ? "text-gray-300"
+//                       : "text-gray-700"
+//                   }`}
+//                 >
+//                   {formatSignedAmount(totalBalance)}
+//                 </td>
+//               </tr>
+//             </tbody>
+//           </table>
+//         </div>
+//       </div>
+//     </div>
+//   );
+// };
+
+
+
+
 const LedgerPayment = ({ isDarkMode }) => {
   const { data: lazerApiData, isLoading, isError, refetch } = useGetLazerDataQuery();
 
@@ -364,8 +1036,44 @@ const LedgerPayment = ({ isDarkMode }) => {
 
   const displayedData = showAll ? filteredData : filteredData.slice(0, 10);
 
-  // ── Summary cards ─────────────────────────────────────────
+  // ── Summary cards (Updated with Basic Value, CGST, SGST, IGST) ───────────────
   const summaryCards = [
+    {
+      label    : "Basic Value",
+      value    : totalBasicValue,
+      darkBg   : "from-indigo-950/40 to-blue-900/30 border-indigo-800/50",
+      lightBg  : "from-indigo-50 to-blue-100 border-indigo-200",
+      darkText : "text-indigo-300",
+      lightText: "text-indigo-700",
+      amtClass : isDarkMode ? "text-indigo-300" : "text-indigo-700",
+    },
+    {
+      label    : "CGST",
+      value    : totalCGST,
+      darkBg   : "from-teal-950/40 to-cyan-900/30 border-teal-800/50",
+      lightBg  : "from-teal-50 to-cyan-100 border-teal-200",
+      darkText : "text-teal-300",
+      lightText: "text-teal-700",
+      amtClass : isDarkMode ? "text-teal-300" : "text-teal-700",
+    },
+    {
+      label    : "SGST",
+      value    : totalSGST,
+      darkBg   : "from-cyan-950/40 to-sky-900/30 border-cyan-800/50",
+      lightBg  : "from-cyan-50 to-sky-100 border-cyan-200",
+      darkText : "text-cyan-300",
+      lightText: "text-cyan-700",
+      amtClass : isDarkMode ? "text-cyan-300" : "text-cyan-700",
+    },
+    {
+      label    : "IGST",
+      value    : totalIGST,
+      darkBg   : "from-fuchsia-950/40 to-pink-900/30 border-fuchsia-800/50",
+      lightBg  : "from-fuchsia-50 to-pink-100 border-fuchsia-200",
+      darkText : "text-fuchsia-300",
+      lightText: "text-fuchsia-700",
+      amtClass : isDarkMode ? "text-fuchsia-300" : "text-fuchsia-700",
+    },
     {
       label    : "Total Billed",
       value    : totalNetAmount,
@@ -459,22 +1167,22 @@ const LedgerPayment = ({ isDarkMode }) => {
 
   return (
     <div className="space-y-8">
-      {/* ── Summary Cards ───────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6 gap-4 lg:gap-6">
+      {/* ── Summary Cards (Grid Updated for 10 cards) ──────────────── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-4 lg:gap-5">
         {summaryCards.map(({ label, value, darkBg, lightBg, darkText, lightText, amtClass, extra }) => (
           <div
             key={label}
-            className={`rounded-xl border shadow-lg p-5 lg:p-6 text-center transition-all hover:shadow-xl bg-gradient-to-br ${
+            className={`rounded-xl border shadow-lg p-5 text-center transition-all hover:shadow-xl bg-gradient-to-br ${
               isDarkMode ? darkBg : lightBg
             }`}
           >
-            <p className={`text-sm font-semibold uppercase tracking-wide mb-2 ${
+            <p className={`text-xs font-semibold uppercase tracking-wider mb-2 ${
               isDarkMode ? darkText : lightText
             }`}>
               {label}
             </p>
 
-            <p className={`text-2xl lg:text-3xl font-black ${amtClass}`}>
+            <p className={`text-xl lg:text-2xl font-black ${amtClass}`}>
               {label === "Balance"
                 ? formatSignedAmount(value)
                 : `₹${Number(value).toLocaleString("en-IN", {
@@ -582,7 +1290,6 @@ const LedgerPayment = ({ isDarkMode }) => {
         ) : (
           <>
             <div className="overflow-x-auto">
-              {/* Table Width increased for 20 Columns */}
               <table className="w-full min-w-[2800px]">
                 <thead className={isDarkMode ? "bg-gray-800/40" : "bg-gray-100/80"}>
                   <tr>
@@ -622,7 +1329,6 @@ const LedgerPayment = ({ isDarkMode }) => {
 
                 <tbody className={`divide-y ${isDarkMode ? "divide-gray-800/40" : "divide-gray-200/40"}`}>
                   {displayedData.map((item, idx) => {
-                    // Balance = Actual Payable (R) - Paid Amount (S)
                     const rowBalance = item.actualPayable - item.paidAmount;
 
                     return (
@@ -632,12 +1338,9 @@ const LedgerPayment = ({ isDarkMode }) => {
                           isDarkMode ? "hover:bg-purple-950/30" : "hover:bg-purple-50/40"
                         } ${idx % 2 === 0 ? "" : isDarkMode ? "bg-gray-800/10" : "bg-gray-50/60"}`}
                       >
-                        {/* A – Date */}
                         <td className={`px-3 py-4 text-sm whitespace-nowrap ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           {item.date}
                         </td>
-
-                        {/* B – Project */}
                         <td
                           title={item.projectName}
                           className={`px-3 py-4 text-sm font-medium max-w-[160px] truncate ${
@@ -646,8 +1349,6 @@ const LedgerPayment = ({ isDarkMode }) => {
                         >
                           {item.projectName}
                         </td>
-
-                        {/* C – Vendor */}
                         <td
                           title={item.vendorName}
                           className={`px-3 py-4 text-sm font-medium max-w-[160px] truncate ${
@@ -656,8 +1357,6 @@ const LedgerPayment = ({ isDarkMode }) => {
                         >
                           {item.vendorName}
                         </td>
-
-                        {/* D – Exp Head */}
                         <td
                           title={item.expHead}
                           className={`px-3 py-4 text-sm max-w-[130px] truncate ${
@@ -666,83 +1365,51 @@ const LedgerPayment = ({ isDarkMode }) => {
                         >
                           {item.expHead}
                         </td>
-
-                        {/* E – Bill Amount 5 */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.billAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* F – Other Debit 5 */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.otherDebitAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* G – Material Debit 5 */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.materialDebitAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* H – Basic Value */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.basicValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* I – CGST */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.cgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* J – SGST */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.sgst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* K – IGST */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                           ₹{item.igst.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* L – Net Amount */}
                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-purple-300" : "text-purple-800"}`}>
                           ₹{item.netAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* M – Transport W/O GST */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
                           ₹{item.transportWithout.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* N – Transport GST */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
                           ₹{item.transportGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* O – SD Amount */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-amber-300" : "text-amber-700"}`}>
                           ₹{item.sdAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* P – Actual Payable Amt */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
                           ₹{item.actualPayableAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* Q – TDS */}
                         <td className={`px-3 py-4 text-right text-sm font-medium ${isDarkMode ? "text-orange-300" : "text-orange-700"}`}>
                           ₹{item.tdsAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* R – Actual Payable */}
                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
                           ₹{item.actualPayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* S – Paid Amount */}
                         <td className={`px-3 py-4 text-right text-sm font-semibold ${isDarkMode ? "text-emerald-400" : "text-emerald-700"}`}>
                           ₹{item.paidAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                         </td>
-
-                        {/* Balance = R − S */}
                         <td
                           className={`px-3 py-4 text-right text-sm font-bold ${
                             rowBalance > 0
@@ -789,8 +1456,6 @@ const LedgerPayment = ({ isDarkMode }) => {
           <table className="w-full min-w-[2800px]">
             <tbody>
               <tr className={isDarkMode ? "bg-gray-800/30" : "bg-purple-50/60"}>
-
-                {/* Label — spans 4 text cols (A, B, C, D) */}
                 <td
                   colSpan={4}
                   className={`px-3 py-4 text-sm font-bold uppercase tracking-wide ${
@@ -799,83 +1464,51 @@ const LedgerPayment = ({ isDarkMode }) => {
                 >
                   Filtered Totals ({filteredData.length} records)
                 </td>
-
-                {/* E – Bill Amount 5 */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalBillAmount5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* F – Other Debit 5 */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalOtherDebit5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* G – Material Debit 5 */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalMaterialDebit5.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* H – Basic Value */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalBasicValue.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* I – CGST */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalCGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* J – SGST */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalSGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* K – IGST */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-gray-300" : "text-gray-700"}`}>
                   ₹{totalIGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* L – Net Amount */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-purple-300" : "text-purple-800"}`}>
                   ₹{totalNetAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* M – Transport W/O GST */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
                   ₹{totalTransportWO.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* N – Transport GST */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-cyan-300" : "text-cyan-700"}`}>
                   ₹{totalTransportGST.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* O – SD Amount */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-amber-300" : "text-amber-700"}`}>
                   ₹{totalSDAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* P – Actual Payable Amt */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
                   ₹{totalActualPayAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* Q – TDS */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-orange-300" : "text-orange-700"}`}>
                   ₹{totalTDSAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* R – Actual Payable */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-blue-300" : "text-blue-700"}`}>
                   ₹{totalActualPayable.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* S – Paid Amount */}
                 <td className={`px-3 py-4 text-right text-sm font-bold ${isDarkMode ? "text-emerald-400" : "text-emerald-700"}`}>
                   ₹{totalPaidAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                 </td>
-
-                {/* Balance */}
                 <td
                   className={`px-3 py-4 text-right text-sm font-bold ${
                     totalBalance > 0
@@ -897,8 +1530,6 @@ const LedgerPayment = ({ isDarkMode }) => {
     </div>
   );
 };
-
-
 
 const BankBalance = ({ isDarkMode }) => {
   const { data: bankApiData, isLoading, isError, refetch } = useGetBankBalancesQuery();
